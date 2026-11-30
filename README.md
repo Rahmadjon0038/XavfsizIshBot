@@ -51,6 +51,8 @@ Admin orqali video joylanishidan avval yong‘in va elektr bo‘limlari uchun ma
 
 ## Testlar va xabar yuborish
 
+`/admin` → **Excel orqali test yuklash** tugmasi namuna .xlsx jadvalini yuboradi. Namuna savolini o‘chirib, har bir savolni alohida qatorda kiriting. Ustunlar **Savol, A, B, C, D, To‘g‘ri javob** tartibida bo‘lsin. Oxirgi ustunda A, B, C yoki D harfi yoziladi. To‘ldirilgan faylni botga yuboring, mavzu nomini kiriting va **Testni e’lon qilish** tugmasini bosing. Bot xato qatorlarni ko‘rsatadi. Bitta faylda 100 tagacha savol, hajmi 2 MB gacha.
+
 `/admin` → **Test yaratish** orqali mavzu nomini kiriting. Har savolni olti qatorda yuboring. Birinchi qatorda savol matnini, undan keyin to‘rtta variantni, oxirgi qatorda to‘g‘ri variant harfini (A, B, C yoki D) yozing. Savollar tayyor bo‘lgach, **Testni e’lon qilish** tugmasini bosing.
 
 O‘quvchi asosiy menyudan **Testlar** → mavzuni tanlaydi. Ism-familiyasi va guruhini yozadi, barcha savollarga javob beradi va **Testni topshirish** tugmasini bosadi. Natija o‘quvchiga ko‘rinadi. Admin **Natijalar** bo‘limida mavzuni tanlab, ism-familiya, guruh va ballar ro‘yxatini ochadi.

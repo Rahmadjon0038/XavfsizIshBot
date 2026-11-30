@@ -1,5 +1,6 @@
 const { setTimeout: delay } = require('node:timers/promises');
-const { Markup } = require('telegraf');
+const { Markup, Input } = require('telegraf');
+const { templateBuffer, parseTestExcel, TestExcelError } = require('./test-excel');
 
 const listSize = 8;
 const letters = ['A', 'B', 'C', 'D'];
@@ -75,9 +76,52 @@ function registerAssessment(bot, database, isAdmin, clearVideoSelection) {
     return ctx.reply('Yangi test mavzusini yozing. Masalan, «Elektr xavfsizligi».\n\n/cancel — bekor qilish');
   });
 
+  adminAction('admin:excel-test', async (ctx) => {
+    clearVideoSelection(userId(ctx));
+    input.set(userId(ctx), { stage: 'excel-file', id: ctx.update.update_id });
+    return ctx.replyWithDocument(Input.fromBuffer(await templateBuffer(), 'test-namuna.xlsx'), {
+      caption: 'Namuna qatorini o‘chiring va savollaringizni kiriting. Har savol alohida qatorda. To‘g‘ri javob ustuniga A, B, C yoki D yozing. Tayyor .xlsx faylni shu chatga yuboring.\n\n100 tagacha savol, fayl hajmi 2 MB gacha. /cancel — bekor qilish',
+    });
+  });
+
+  bot.on('document', async (ctx, next) => {
+    const id = userId(ctx);
+    const draft = input.get(id);
+    if (!isAdmin(ctx) || draft?.stage !== 'excel-file') return next();
+    const document = ctx.message.document;
+    if (!/\.xlsx$/i.test(document.file_name || '')) return ctx.reply('Excel .xlsx fayl yuboring.');
+    if (document.file_size > 2 * 1024 * 1024) return ctx.reply('Fayl hajmi 2 MB dan oshmasin.');
+    if (draft.loading) return ctx.reply('Oldingi fayl tekshirilyapti. Biroz kuting.');
+    draft.loading = true;
+    let questions;
+    try {
+      const url = await ctx.telegram.getFileLink(document.file_id);
+      const response = await fetch(url, { signal: AbortSignal.timeout(30000) });
+      if (!response.ok) throw new Error('download');
+      const chunks = [];
+      let size = 0;
+      for await (const chunk of response.body) {
+        size += chunk.length;
+        if (size > 2 * 1024 * 1024) throw new Error('size');
+        chunks.push(chunk);
+      }
+      questions = await parseTestExcel(Buffer.concat(chunks));
+    } catch (error) {
+      if (input.get(id) !== draft) return;
+      const text = error.message === 'size' ? 'Fayl hajmi 2 MB dan oshmasin.'
+        : error instanceof TestExcelError ? error.message : 'Faylni olishda xato yuz berdi. Qayta yuboring.';
+      return ctx.reply(text + '\n\nTuzatilgan faylni qayta yuborishingiz mumkin.');
+    } finally {
+      draft.loading = false;
+    }
+    if (input.get(id) !== draft) return;
+    input.set(id, { stage: 'excel-title', id: ctx.update.update_id, questions });
+    return ctx.reply(questions.length + ' ta savol topildi. Endi test mavzusini yozing.\n\n/cancel — bekor qilish');
+  });
+
   adminAction(/^admin:publish:(\d+)$/, async (ctx) => {
     const draft = input.get(userId(ctx));
-    if (draft?.stage !== 'question' || draft.id !== Number(ctx.match[1]) || !draft.questions.length) {
+    if (!['question', 'excel-preview'].includes(draft?.stage) || draft.id !== Number(ctx.match[1]) || !draft.questions.length) {
       return ctx.reply('E’lon qilish uchun faol test loyihasi mavjud emas.');
     }
     input.delete(userId(ctx));
@@ -217,6 +261,22 @@ function registerAssessment(bot, database, isAdmin, clearVideoSelection) {
     }
 
     if (!isAdmin(ctx)) return next();
+    if (draft.stage === 'excel-file') return ctx.reply('To‘ldirilgan .xlsx faylni yuboring yoki /cancel ni bosing.');
+    if (draft.stage === 'excel-preview') return ctx.reply('«Testni e’lon qilish» tugmasini bosing yoki /cancel orqali bekor qiling.');
+    if (draft.stage === 'excel-title') {
+      if (!text || text.length > 80 || text.includes('\n')) return ctx.reply('Mavzuni bitta qatorda, 1–80 belgi bilan yozing.');
+      const preview = { ...draft, stage: 'excel-preview', title: text };
+      input.set(id, preview);
+      const first = preview.questions[0];
+      return ctx.reply([
+        'Mavzu — ' + text,
+        'Savollar soni — ' + preview.questions.length,
+        'Birinchi savol\n' + first.prompt,
+        first.options.map((option, i) => letters[i] + '. ' + option).join('\n'),
+        'To‘g‘ri javob — ' + letters[first.correct],
+        '/cancel — bekor qilish',
+      ].join('\n\n'), keyboard([[button('✅ Testni e’lon qilish', 'admin:publish:' + preview.id)]]));
+    }
     if (draft.stage === 'title') {
       if (!text || text.length > 80 || text.includes('\n')) return ctx.reply('Mavzuni bitta qatorda, 1–80 belgi bilan yozing.');
       input.set(id, { ...draft, stage: 'question', title: text });

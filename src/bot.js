@@ -83,6 +83,7 @@ function createBot(token, database) {
       return [button(section.title + status, 'admin-video:' + section.id)];
     }));
     rows.push([button('📝 Test yaratish', 'admin:create-test'), button('📋 Natijalar', 'admin:results:0')]);
+    rows.push([button('📥 Excel orqali test yuklash', 'admin:excel-test')]);
     rows.push([button('📨 Xabar yuborish', 'admin:broadcast')]);
     return ctx.reply('Admin paneli\n\nVideo joylash uchun bo‘limni tanlang. ✅ — video Telegram’da saqlangan.', Markup.inlineKeyboard(rows));
   });
